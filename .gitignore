@@ -1,0 +1,36 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.ruff_cache/
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+logs/
+
+# Frontend dependencies
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Frontend environment
+.env.*
+!.env.example
+
+# Runtime data
+data/*
+!data/.gitkeep
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Editor and operating system
+.DS_Store
+.idea/
+
+# Backup files
+*.bak.*
