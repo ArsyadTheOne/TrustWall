@@ -1,0 +1,43 @@
+[Unit]
+Description=TrustWall Suricata EVE Collector
+Wants=network-online.target suricata.service
+After=network-online.target suricata.service trustwall-backend.service
+Requires=trustwall-backend.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=trustwall
+Group=trustwall
+SupplementaryGroups=suricata
+WorkingDirectory=/opt/trustwall
+EnvironmentFile=/etc/trustwall/trustwall.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/usr/bin/test -r /var/log/suricata/eve.json
+ExecStart=/opt/trustwall/.venv/bin/python -m backend.app.integrations.suricata.runner
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=30
+TimeoutStopSec=20
+KillSignal=SIGINT
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/trustwall
+ReadOnlyPaths=/var/log/suricata
+LimitNOFILE=8192
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=trustwall-suricata-runner
+
+[Install]
+WantedBy=multi-user.target
