@@ -1,7 +1,10 @@
 
+import gzip
 import hashlib
 import json
 import os
+import re
+import shutil
 import tempfile
 
 from pathlib import Path
@@ -162,6 +165,231 @@ def save_checkpoint(
         raise PipelineError(
             "Gagal menyimpan checkpoint"
         ) from exc
+
+
+# =========================================================
+# ROTATED EVE FILE RECOVERY
+# =========================================================
+
+def _read_checkpoint_data(checkpoint_path: Path) -> dict[str, Any] | None:
+    if not checkpoint_path.exists():
+        return None
+    try:
+        with checkpoint_path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise PipelineError("Checkpoint tidak dapat dibaca") from exc
+    if not isinstance(data, dict) or data.get("version") != 1:
+        raise PipelineError("Format atau versi checkpoint tidak valid")
+    return data
+
+
+def _rotation_cache_paths(
+    checkpoint_path: Path,
+    identity: dict[str, Any],
+) -> tuple[Path, Path]:
+    suffix = f"{identity['source_device']}-{identity['source_inode']}"
+    cache = checkpoint_path.with_name(
+        f"{checkpoint_path.name}.rotated-{suffix}.cache"
+    )
+    return cache, cache.with_name(cache.name + ".meta.json")
+
+
+def _rotation_candidates(active_path: Path, compressed: bool) -> list[Path]:
+    ending = r"\.gz" if compressed else ""
+    pattern = re.compile(
+        rf"^{re.escape(active_path.name)}\.(\d+){ending}$"
+    )
+    candidates = []
+    try:
+        for candidate in active_path.parent.iterdir():
+            match = pattern.fullmatch(candidate.name)
+            if match and candidate.is_file():
+                candidates.append((int(match.group(1)), candidate))
+    except OSError as exc:
+        raise PipelineError("Gagal memeriksa file rotasi Suricata") from exc
+    return [path for _number, path in sorted(candidates, key=lambda item: item[0])]
+
+
+def _materialize_compressed_rotation(
+    archive_path: Path,
+    checkpoint_path: Path,
+    identity: dict[str, Any],
+) -> Path:
+    cache_path, metadata_path = _rotation_cache_paths(
+        checkpoint_path,
+        identity,
+    )
+    archive_stat = archive_path.stat()
+    metadata = {
+        "checkpoint_identity": identity,
+        "archive_path": str(archive_path.resolve()),
+        "archive_device": archive_stat.st_dev,
+        "archive_inode": archive_stat.st_ino,
+        "archive_size": archive_stat.st_size,
+        "archive_mtime_ns": archive_stat.st_mtime_ns,
+    }
+
+    if cache_path.is_file() and metadata_path.is_file():
+        try:
+            cached_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            if cached_metadata == metadata:
+                return cache_path
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    metadata_temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=cache_path.parent,
+            prefix=cache_path.name + ".",
+            suffix=".tmp",
+            delete=False,
+        ) as output:
+            temporary_path = Path(output.name)
+            with gzip.open(archive_path, "rb") as source:
+                shutil.copyfileobj(source, output, length=1024 * 1024)
+            output.flush()
+            os.fsync(output.fileno())
+
+        os.chmod(temporary_path, 0o600)
+        os.replace(temporary_path, cache_path)
+
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=metadata_path.parent,
+            prefix=metadata_path.name + ".",
+            suffix=".tmp",
+            delete=False,
+        ) as metadata_file:
+            metadata_temporary_path = Path(metadata_file.name)
+            json.dump(metadata, metadata_file, ensure_ascii=False, sort_keys=True)
+            metadata_file.write("\n")
+            metadata_file.flush()
+            os.fsync(metadata_file.fileno())
+
+        os.chmod(metadata_temporary_path, 0o600)
+        os.replace(metadata_temporary_path, metadata_path)
+        return cache_path
+    except (OSError, EOFError, gzip.BadGzipFile) as exc:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        if metadata_temporary_path is not None:
+            metadata_temporary_path.unlink(missing_ok=True)
+        raise PipelineError("Gagal memulihkan arsip rotasi EVE terkompresi") from exc
+
+
+def resolve_checkpoint_source(
+    active_path: Path,
+    checkpoint_path: Path,
+) -> tuple[Path, dict[str, Any], bool, Path | None]:
+    """Resolve the exact EVE file referenced by the checkpoint after log rotation.
+
+    Compressed recovery is accepted only when a single archive is unambiguous.
+    A materialized cache lets the collector resume without repeatedly inflating
+    a large gzip file. If the original source cannot be identified safely, the
+    pipeline fails closed instead of silently skipping events.
+    """
+    active_identity = get_source_identity(active_path)
+    data = _read_checkpoint_data(checkpoint_path)
+    if data is None:
+        return active_path, active_identity, False, None
+
+    if data.get("source_path") != active_identity["source_path"]:
+        raise PipelineError("Checkpoint berasal dari path EVE yang berbeda")
+
+    source_device = data.get("source_device")
+    source_inode = data.get("source_inode")
+    if (
+        isinstance(source_device, bool)
+        or not isinstance(source_device, int)
+        or isinstance(source_inode, bool)
+        or not isinstance(source_inode, int)
+    ):
+        raise PipelineError("Identitas file pada checkpoint tidak valid")
+
+    checkpoint_identity = {
+        "source_path": active_identity["source_path"],
+        "source_device": source_device,
+        "source_inode": source_inode,
+    }
+
+    if (
+        active_identity["source_device"] == source_device
+        and active_identity["source_inode"] == source_inode
+    ):
+        return active_path, active_identity, False, None
+
+    cache_path, metadata_path = _rotation_cache_paths(
+        checkpoint_path,
+        checkpoint_identity,
+    )
+    if cache_path.is_file() and metadata_path.is_file():
+        try:
+            cached_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            if cached_metadata.get("checkpoint_identity") == checkpoint_identity:
+                return cache_path, checkpoint_identity, True, cache_path
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    for candidate in _rotation_candidates(active_path, compressed=False):
+        try:
+            candidate_stat = candidate.stat()
+        except OSError:
+            continue
+        if (
+            candidate_stat.st_dev == source_device
+            and candidate_stat.st_ino == source_inode
+        ):
+            return candidate, checkpoint_identity, True, None
+
+    compressed_candidates = _rotation_candidates(active_path, compressed=True)
+    if len(compressed_candidates) == 1:
+        cache_path = _materialize_compressed_rotation(
+            compressed_candidates[0],
+            checkpoint_path,
+            checkpoint_identity,
+        )
+        return cache_path, checkpoint_identity, True, cache_path
+
+    if len(compressed_candidates) > 1:
+        raise PipelineError(
+            "Checkpoint menunjuk file EVE lama, tetapi beberapa arsip gzip "
+            "membuat sumber rotasi tidak dapat diidentifikasi dengan aman. "
+            "Checkpoint dipertahankan; tidak ada event yang dilewati."
+        )
+
+    raise PipelineError(
+        "Identitas file EVE berubah dan arsip sumber tidak ditemukan. "
+        "Checkpoint dipertahankan untuk mencegah kehilangan event."
+    )
+
+
+def _complete_rotated_source(
+    active_path: Path,
+    checkpoint_path: Path,
+    source_path: Path,
+    identity: dict[str, Any],
+    is_rotated: bool,
+    cache_path: Path | None,
+    source_size: int,
+    next_offset: int,
+) -> bool:
+    if not is_rotated or next_offset != source_size:
+        return False
+
+    active_identity = get_source_identity(active_path)
+    save_checkpoint(checkpoint_path, active_identity, 0)
+
+    if cache_path is not None:
+        cache_path.unlink(missing_ok=True)
+        cache_path.with_name(cache_path.name + ".meta.json").unlink(missing_ok=True)
+
+    return True
 
 
 # =========================================================
@@ -399,102 +627,92 @@ def process_eve_file_once(
     timeout: float = 10.0
 ) -> dict[str, Any]:
 
-    source_path = Path(file_path).expanduser().resolve()
+    active_path = Path(file_path).expanduser().resolve()
+    checkpoint = Path(checkpoint_path).expanduser().resolve()
 
-    checkpoint = Path(
-        checkpoint_path
-    ).expanduser().resolve()
-
-    if not source_path.is_file():
+    if not active_path.is_file():
         raise FileNotFoundError(
-            f"File Suricata tidak ditemukan: {source_path}"
+            f"File Suricata tidak ditemukan: {active_path}"
         )
 
     if not isinstance(sensor_id, str) or not sensor_id.strip():
         raise ValueError("sensor_id wajib diisi")
 
-    identity = get_source_identity(source_path)
-
+    source_path, identity, is_rotated, cache_path = resolve_checkpoint_source(
+        active_path,
+        checkpoint,
+    )
     initial_stat = source_path.stat()
 
     offset = load_checkpoint(
         checkpoint,
         identity,
-        initial_stat.st_size
+        initial_stat.st_size,
     )
 
-    # 1. Membaca EVE JSON
-
+    # A rotated file is closed by logrotate/Suricata. Its final line can safely
+    # be parsed even if the writer did not leave a trailing newline.
     read_result = read_eve_batch(
         file_path=source_path,
         offset=offset,
-        max_events=max_events
+        max_events=max_events,
+        allow_unterminated_final_line=is_rotated,
     )
 
     events = read_result["events"]
-
     next_offset = read_result["next_offset"]
-
     invalid_records = read_result["invalid_records"]
     invalid_lines = len(invalid_records)
 
-    # 2. Memastikan file tidak berganti saat dibaca
+    # Verify that the file we read was not replaced or truncated mid-read.
+    current_stat = source_path.stat()
+    if (
+        current_stat.st_dev != initial_stat.st_dev
+        or current_stat.st_ino != initial_stat.st_ino
+    ):
+        raise PipelineError("File EVE berubah selama proses pembacaan")
 
-    current_identity = get_source_identity(source_path)
+    if current_stat.st_size < next_offset:
+        raise PipelineError("File EVE terpotong selama proses pembacaan")
 
-    if current_identity != identity:
-        raise PipelineError(
-            "File EVE berubah selama proses pembacaan"
-        )
+    if not is_rotated and get_source_identity(active_path) != identity:
+        raise PipelineError("File EVE berubah selama proses pembacaan")
 
-    if source_path.stat().st_size < next_offset:
-        raise PipelineError(
-            "File EVE terpotong selama proses pembacaan"
-        )
+    source_size = current_stat.st_size
 
-    # 3. Baris JSON rusak akan dikarantina
-    # sebelum checkpoint dimajukan.
-
-    # 4. Menangani kondisi tidak ada event valid
-
+    # Handle files containing only invalid JSON records.
     if not events:
-
         if invalid_records:
-
             quarantined_lines = write_dead_letter_records(
-                checkpoint.with_name(
-                    checkpoint.name + ".dead-letter.jsonl"
-                ),
+                checkpoint.with_name(checkpoint.name + ".dead-letter.jsonl"),
                 identity,
-                invalid_records
+                invalid_records,
             )
-
-            save_checkpoint(
-                checkpoint,
-                identity,
-                next_offset
+            completed = _complete_rotated_source(
+                active_path, checkpoint, source_path, identity,
+                is_rotated, cache_path, source_size, next_offset,
             )
-
+            if not completed:
+                save_checkpoint(checkpoint, identity, next_offset)
             return {
                 "success": True,
-                "status": "quarantined_only",
+                "status": "rotated_source_completed" if completed else "quarantined_only",
                 "events_read": 0,
                 "start_offset": offset,
                 "next_offset": next_offset,
                 "invalid_lines": invalid_lines,
-                "quarantined_lines": quarantined_lines
+                "quarantined_lines": quarantined_lines,
             }
 
-        if next_offset > offset:
-
-            save_checkpoint(
-                checkpoint,
-                identity,
-                next_offset
-            )
-
+        completed = _complete_rotated_source(
+            active_path, checkpoint, source_path, identity,
+            is_rotated, cache_path, source_size, next_offset,
+        )
+        if completed:
+            status = "rotated_source_completed"
+        elif next_offset > offset:
+            save_checkpoint(checkpoint, identity, next_offset)
             status = "advanced_empty_lines"
-
         else:
             status = "waiting"
 
@@ -505,55 +723,33 @@ def process_eve_file_once(
             "start_offset": offset,
             "next_offset": next_offset,
             "invalid_lines": 0,
-            "quarantined_lines": 0
+            "quarantined_lines": 0,
         }
 
-    # 5. Membuat batch dengan ID deterministik
-
-    batch_id = generate_batch_id(
-        sensor_id,
-        events
-    )
-
+    # Build a deterministic batch so retries remain idempotent.
+    batch_id = generate_batch_id(sensor_id, events)
     batch = build_event_batch(
         eve_events=events,
         sensor_id=sensor_id,
-        batch_id=batch_id
+        batch_id=batch_id,
     )
-
-    # 6. Mengirim batch ke Trustwall API
 
     sender_result = send_event_batch(
         batch=batch,
         api_url=api_url,
         token=token,
-        timeout=timeout
+        timeout=timeout,
     )
-
-    # 7. Memastikan seluruh event berhasil diproses
-
-    api_result = validate_api_result(
-        sender_result,
-        expected_total=len(events)
-    )
-
-    # 8. Simpan baris rusak setelah event valid berhasil diproses
+    api_result = validate_api_result(sender_result, expected_total=len(events))
 
     quarantined_lines = write_dead_letter_records(
-        checkpoint.with_name(
-            checkpoint.name + ".dead-letter.jsonl"
-        ),
+        checkpoint.with_name(checkpoint.name + ".dead-letter.jsonl"),
         identity,
-        invalid_records
+        invalid_records,
     )
 
-    # 9. Memajukan checkpoint setelah seluruh proses berhasil
-
-    save_checkpoint(
-        checkpoint,
-        identity,
-        next_offset
-    )
+    # Advance only after the API accepted or deduplicated every valid event.
+    save_checkpoint(checkpoint, identity, next_offset)
 
     return {
         "success": True,
@@ -567,5 +763,5 @@ def process_eve_file_once(
         "invalid_lines": invalid_lines,
         "quarantined_lines": quarantined_lines,
         "api_status_code": sender_result["status_code"],
-        **api_result
+        **api_result,
     }

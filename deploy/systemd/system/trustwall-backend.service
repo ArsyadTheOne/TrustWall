@@ -1,0 +1,42 @@
+[Unit]
+Description=TrustWall FastAPI Backend
+Wants=network-online.target
+After=network-online.target suricata.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=trustwall
+Group=trustwall
+SupplementaryGroups=suricata
+WorkingDirectory=/opt/trustwall
+EnvironmentFile=/etc/trustwall/trustwall.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/usr/bin/test -s /var/lib/trustwall/trustwall.db
+ExecStart=/opt/trustwall/.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=90
+TimeoutStopSec=30
+KillSignal=SIGINT
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/trustwall
+ReadOnlyPaths=/var/log/suricata
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=trustwall-backend
+
+[Install]
+WantedBy=multi-user.target

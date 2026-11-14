@@ -11,7 +11,8 @@ def reject_nonstandard_constant(value: str):
 def read_eve_batch(
     file_path: str | Path,
     offset: int = 0,
-    max_events: int = 100
+    max_events: int = 100,
+    allow_unterminated_final_line: bool = False,
 ) -> dict[str, Any]:
 
     if (
@@ -53,8 +54,10 @@ def read_eve_batch(
             if not raw_line:
                 break
 
-            # Jangan membaca baris yang belum selesai ditulis.
-            if not raw_line.endswith(b"\n"):
+            # Active files may still be receiving a partial JSON line. A
+            # rotated file is closed, so its final unterminated line is safe
+            # to parse or quarantine instead of leaving the checkpoint stuck.
+            if not raw_line.endswith(b"\n") and not allow_unterminated_final_line:
                 break
 
             next_offset = file.tell()

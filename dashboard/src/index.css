@@ -1,0 +1,151 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+:root {
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+  color: #1c2926;
+  background: #f5f6f2;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; min-height: 100%; scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #477253; outline-offset: 3px; }
+::selection { color: white; background: #477253; }
+#root { min-height: 100vh; width: 100%; }
+
+/* Shared TrustWall cyber environment. The same ambient network layer is used
+   on the public page, login, demo, and every authenticated dashboard route. */
+:root {
+  color-scheme: dark;
+  color: #eaf2fc;
+  background: #071321;
+  --tw-bg-deep: #071321;
+  --tw-bg-mid: #0b1b2c;
+  --tw-panel: #102238;
+  --tw-panel-raised: #142a42;
+  --tw-border: rgba(137, 174, 211, .2);
+  --tw-text: #edf5ff;
+  --tw-muted: #a5b8cb;
+  --tw-subtle: #8299b0;
+  --tw-blue: #55b8ff;
+  --tw-cyan: #42d9e8;
+}
+html, body { background: var(--tw-bg-deep); }
+body { color: var(--tw-text); }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 2px solid #55b8ff;
+  outline-offset: 3px;
+}
+::selection { color: #061321; background: #69d9f0; }
+.network-backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(22, 119, 255, .16), transparent 40%),
+    radial-gradient(ellipse at 8% 92%, rgba(37, 198, 218, .08), transparent 32%),
+    linear-gradient(135deg, #071321 0%, #0b1b2c 48%, #071522 100%);
+}
+.network-backdrop-grid {
+  position: absolute;
+  inset: 0;
+  opacity: .22;
+  background-image:
+    linear-gradient(rgba(107, 159, 208, .11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(107, 159, 208, .11) 1px, transparent 1px);
+  background-size: 58px 58px;
+  mask-image: radial-gradient(ellipse at center, #000 8%, transparent 82%);
+}
+.network-backdrop-glow {
+  position: absolute;
+  width: 430px;
+  height: 430px;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: .22;
+  animation: networkGlowDrift 16s ease-in-out infinite alternate;
+}
+.network-backdrop-glow-left { top: 12%; left: -280px; background: #126cff; }
+.network-backdrop-glow-right { right: -260px; bottom: 2%; background: #10b7ca; animation-delay: -8s; }
+@keyframes networkGlowDrift {
+  from { transform: translate3d(0, -18px, 0) scale(.92); }
+  to { transform: translate3d(70px, 28px, 0) scale(1.08); }
+}
+.network-backdrop-lines { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .62; }
+.network-lines path {
+  fill: none;
+  stroke: #38bce7;
+  stroke-width: 1.1;
+  stroke-dasharray: 5 12;
+  opacity: .28;
+  animation: networkCircuitFlow 22s linear infinite;
+}
+.network-lines path:nth-child(even) { animation-direction: reverse; animation-duration: 28s; }
+@keyframes networkCircuitFlow { to { stroke-dashoffset: -180; } }
+.network-nodes circle {
+  fill: #42c7ee;
+  opacity: .55;
+  filter: drop-shadow(0 0 5px rgba(37, 198, 218, .8));
+  animation: networkNodePulse 3.8s ease-in-out infinite;
+}
+.network-nodes circle:nth-child(3n) { animation-delay: -1.3s; }
+.network-nodes circle:nth-child(3n + 1) { animation-delay: -2.4s; }
+@keyframes networkNodePulse {
+  0%, 100% { opacity: .22; r: 2.5px; }
+  50% { opacity: .95; r: 5px; }
+}
+.network-pulses circle {
+  fill: none;
+  stroke: #4bd6f2;
+  stroke-width: 1.2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: networkPulseRing 4.8s ease-out infinite;
+}
+.network-pulses circle:nth-child(2) { animation-delay: -2.4s; }
+.network-pulses circle:nth-child(3) { animation-delay: -1.2s; }
+.network-pulses circle:nth-child(4) { animation-delay: -3.6s; }
+@keyframes networkPulseRing {
+  0% { opacity: .65; transform: scale(.25); }
+  75%, 100% { opacity: 0; transform: scale(2.8); }
+}
+.network-backdrop-scan {
+  position: absolute;
+  top: -35%;
+  left: 0;
+  width: 100%;
+  height: 28%;
+  opacity: .3;
+  background: linear-gradient(180deg, transparent, rgba(37, 198, 218, .055), transparent);
+  animation: networkScan 18s linear infinite;
+}
+@keyframes networkScan { to { transform: translateY(520vh); } }
+.tw-page, .lp-page, .lp-demo, .dash-shell {
+  position: relative;
+  isolation: isolate;
+  background: #071321;
+}
+.tw-page > :not(.network-backdrop),
+.lp-page > :not(.network-backdrop),
+.lp-demo > :not(.network-backdrop) {
+  position: relative;
+  z-index: 1;
+}
+.dash-shell > .dash-main { position: relative; z-index: 1; }
+.dash-shell > .dash-sidebar { z-index: 3; }
+@media (prefers-reduced-motion: reduce) {
+  .network-backdrop *, .network-backdrop *::before, .network-backdrop *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

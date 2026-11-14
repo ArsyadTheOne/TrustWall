@@ -1,4 +1,5 @@
 
+import gzip
 import json
 
 import pytest
@@ -438,3 +439,156 @@ def test_pipeline_rejects_changed_checkpoint_identity(
             API_URL,
             TOKEN
         )
+
+
+# =========================================================
+# TEST 8: RECOVER UNCOMPRESSED ROTATED EVE FILE
+# =========================================================
+
+def test_pipeline_recovers_uncompressed_rotated_file_before_new_file(
+    tmp_path,
+    monkeypatch,
+):
+    first_event = sample_event()
+    second_event = {**sample_event(), "src_port": 51515}
+    third_event = {**sample_event(), "src_port": 51516}
+    file_path = create_eve_file(tmp_path, json.dumps(first_event) + "\n")
+    checkpoint = tmp_path / "checkpoint.json"
+    sent_events = []
+
+    def mock_sender(batch, api_url, token, timeout):
+        sent_events.extend(item["raw_event"]["src_port"] for item in batch["events"])
+        return successful_response(batch)
+
+    monkeypatch.setattr(pipeline, "send_event_batch", mock_sender)
+    pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
+
+    with file_path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(second_event) + "\n")
+    rotated_path = tmp_path / "eve.json.1"
+    file_path.rename(rotated_path)
+    file_path.write_text(json.dumps(third_event) + "\n", encoding="utf-8")
+
+    recovered = pipeline.process_eve_file_once(
+        file_path, checkpoint, SENSOR_ID, API_URL, TOKEN
+    )
+    assert recovered["status"] == "sent"
+    assert sent_events == [first_event["src_port"], second_event["src_port"]]
+
+    completed = pipeline.process_eve_file_once(
+        file_path, checkpoint, SENSOR_ID, API_URL, TOKEN
+    )
+    assert completed["status"] == "rotated_source_completed"
+
+    checkpoint_data = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert checkpoint_data["source_inode"] == file_path.stat().st_ino
+    assert checkpoint_data["offset"] == 0
+
+    latest = pipeline.process_eve_file_once(
+        file_path, checkpoint, SENSOR_ID, API_URL, TOKEN
+    )
+    assert latest["status"] == "sent"
+    assert sent_events == [
+        first_event["src_port"],
+        second_event["src_port"],
+        third_event["src_port"],
+    ]
+
+
+# =========================================================
+# TEST 9: RECOVER COMPRESSED ROTATED EVE FILE
+# =========================================================
+
+def test_pipeline_recovers_single_compressed_rotation_and_cleans_cache(
+    tmp_path,
+    monkeypatch,
+):
+    first_event = sample_event()
+    second_event = {**sample_event(), "src_port": 52525}
+    third_event = {**sample_event(), "src_port": 53535}
+    file_path = create_eve_file(tmp_path, json.dumps(first_event) + "\n")
+    checkpoint = tmp_path / "checkpoint.json"
+    sent_events = []
+
+    def mock_sender(batch, api_url, token, timeout):
+        sent_events.extend(item["raw_event"]["src_port"] for item in batch["events"])
+        return successful_response(batch)
+
+    monkeypatch.setattr(pipeline, "send_event_batch", mock_sender)
+    pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
+
+    # The rotated archive deliberately has no final newline. Closed rotations
+    # may safely process or quarantine that final record.
+    with file_path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(second_event))
+    archive_path = tmp_path / "eve.json.1.gz"
+    with gzip.open(archive_path, "wb") as archive:
+        archive.write(file_path.read_bytes())
+    file_path.unlink()
+    file_path.write_text(json.dumps(third_event) + "\n", encoding="utf-8")
+
+    recovered = pipeline.process_eve_file_once(
+        file_path, checkpoint, SENSOR_ID, API_URL, TOKEN
+    )
+    assert recovered["status"] == "sent"
+    assert sent_events == [first_event["src_port"], second_event["src_port"]]
+
+    checkpoint_data = json.loads(checkpoint.read_text(encoding="utf-8"))
+    cache_path, metadata_path = pipeline._rotation_cache_paths(
+        checkpoint,
+        {
+            "source_device": checkpoint_data["source_device"],
+            "source_inode": checkpoint_data["source_inode"],
+        },
+    )
+    assert cache_path.exists()
+    assert metadata_path.exists()
+
+    completed = pipeline.process_eve_file_once(
+        file_path, checkpoint, SENSOR_ID, API_URL, TOKEN
+    )
+    assert completed["status"] == "rotated_source_completed"
+    assert not cache_path.exists()
+    assert not metadata_path.exists()
+
+    latest = pipeline.process_eve_file_once(
+        file_path, checkpoint, SENSOR_ID, API_URL, TOKEN
+    )
+    assert latest["status"] == "sent"
+    assert sent_events == [
+        first_event["src_port"],
+        second_event["src_port"],
+        third_event["src_port"],
+    ]
+
+
+# =========================================================
+# TEST 10: DO NOT GUESS BETWEEN MULTIPLE COMPRESSED ROTATIONS
+# =========================================================
+
+def test_pipeline_fails_closed_when_compressed_rotation_is_ambiguous(
+    tmp_path,
+    monkeypatch,
+):
+    event = sample_event()
+    file_path = create_eve_file(tmp_path, json.dumps(event) + "\n")
+    checkpoint = tmp_path / "checkpoint.json"
+
+    monkeypatch.setattr(
+        pipeline,
+        "send_event_batch",
+        lambda batch, api_url, token, timeout: successful_response(batch),
+    )
+    pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
+    original_checkpoint = json.loads(checkpoint.read_text(encoding="utf-8"))
+
+    archive_bytes = gzip.compress(file_path.read_bytes())
+    (tmp_path / "eve.json.1.gz").write_bytes(archive_bytes)
+    (tmp_path / "eve.json.2.gz").write_bytes(archive_bytes)
+    file_path.unlink()
+    file_path.write_text(json.dumps({**event, "src_port": 54545}) + "\n", encoding="utf-8")
+
+    with pytest.raises(pipeline.PipelineError, match="beberapa arsip gzip"):
+        pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
+
+    assert json.loads(checkpoint.read_text(encoding="utf-8")) == original_checkpoint

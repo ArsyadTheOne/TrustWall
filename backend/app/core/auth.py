@@ -1,16 +1,19 @@
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import jwt
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pwdlib import PasswordHash
 
 from backend.app.core.config import (
-    JWT_SECRET,
+    ACCESS_TOKEN_MINUTES,
+    AUTH_COOKIE_ENABLED,
+    AUTH_COOKIE_NAME,
     JWT_ALGORITHM,
-    ACCESS_TOKEN_MINUTES
+    JWT_SECRET,
 )
 from backend.app.db.database import get_connection
 
@@ -42,10 +45,16 @@ def create_access_token(user) -> str:
     now = datetime.now(timezone.utc)
     expires = now.timestamp() + ACCESS_TOKEN_MINUTES * 60
 
+    try:
+        token_version = int(user["token_version"] or 0)
+    except (KeyError, IndexError):
+        token_version = 0
+
     payload = {
         "sub": str(user["id"]),
         "username": user["username"],
         "role": user["role"],
+        "ver": token_version,
         "jti": uuid4().hex,
         "iat": int(now.timestamp()),
         "exp": int(expires)
@@ -58,18 +67,49 @@ def create_access_token(user) -> str:
     )
 
 
+def _validate_cookie_request_origin(request: Request) -> None:
+    """Require a same-origin HTTPS request for cookie-authenticated mutations."""
+    origin = request.headers.get("origin")
+    host = request.headers.get("host")
+    parsed = urlsplit(origin or "")
+
+    if (
+        not origin
+        or not host
+        or parsed.scheme != "https"
+        or parsed.netloc.casefold() != host.casefold()
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-origin request rejected",
+        )
+
+
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(
         bearer_scheme
-    )
+    ),
 ):
+    token = credentials.credentials if credentials is not None else None
+    cookie_authenticated = False
 
-    if credentials is None:
+    if not token and AUTH_COOKIE_ENABLED:
+        token = request.cookies.get(AUTH_COOKIE_NAME)
+        cookie_authenticated = bool(token)
+
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
+
+    if cookie_authenticated and request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+        _validate_cookie_request_origin(request)
 
     if not JWT_SECRET or len(JWT_SECRET.encode("utf-8")) < 32:
         raise HTTPException(
@@ -79,7 +119,7 @@ def get_current_user(
 
     try:
         payload = jwt.decode(
-            credentials.credentials,
+            token,
             JWT_SECRET,
             algorithms=[JWT_ALGORITHM],
             options={
@@ -107,12 +147,10 @@ def get_current_user(
         )
 
     with get_connection() as conn:
-
-        revoked = conn.execute("""
-            SELECT 1
-            FROM revoked_tokens
-            WHERE jti = ?
-        """, (token_jti,)).fetchone()
+        revoked = conn.execute(
+            "SELECT 1 FROM revoked_tokens WHERE jti = ?",
+            (token_jti,),
+        ).fetchone()
 
         if revoked:
             raise HTTPException(
@@ -120,15 +158,14 @@ def get_current_user(
                 detail="Access token has been revoked"
             )
 
-        user = conn.execute("""
-            SELECT
-                id,
-                username,
-                role,
-                is_active
+        user = conn.execute(
+            """
+            SELECT id, username, email, role, is_active, token_version
             FROM users
             WHERE id = ?
-        """, (user_id,)).fetchone()
+            """,
+            (user_id,),
+        ).fetchone()
 
     if user is None or user["is_active"] != 1:
         raise HTTPException(
@@ -136,9 +173,16 @@ def get_current_user(
             detail="User is unavailable"
         )
 
+    if int(payload.get("ver", 0)) != int(user["token_version"] or 0):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired after account security changes"
+        )
+
     return {
         "id": user["id"],
         "username": user["username"],
+        "email": user["email"],
         "role": user["role"],
         "token_jti": token_jti,
         "token_exp": token_exp
@@ -151,7 +195,8 @@ def require_roles(*allowed_roles):
         current_user: dict = Depends(get_current_user)
     ):
 
-        if current_user["role"] not in allowed_roles:
+        # Admin is a system administrator and inherits protected workspace access.
+        if current_user["role"] != "admin" and current_user["role"] not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to access this resource"

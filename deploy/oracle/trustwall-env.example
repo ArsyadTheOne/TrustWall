@@ -1,0 +1,31 @@
+# Copy this template to /etc/trustwall/trustwall.env on the OCI VM.
+# Never commit the real server environment file or paste its values into chat.
+APP_ENV=production
+TRUSTWALL_SYSTEMD_SCOPE=system
+TRUSTWALL_ALLOWED_HOSTS=your-subdomain.duckdns.org,localhost,127.0.0.1
+TRUSTWALL_TRUSTED_PROXIES=127.0.0.1,::1
+TRUSTWALL_FRONTEND_DIST=/opt/trustwall/dashboard/dist
+TRUSTWALL_DB_PATH=/var/lib/trustwall/trustwall.db
+# Generate each value independently with: openssl rand -hex 32
+TRUSTWALL_JWT_SECRET=REPLACE_WITH_RANDOM_64_HEX_CHARACTERS
+TRUSTWALL_INGEST_TOKEN=REPLACE_WITH_A_DIFFERENT_RANDOM_64_HEX_CHARACTERS
+TRUSTWALL_ACCESS_TOKEN_MINUTES=30
+TRUSTWALL_MAX_BATCH_SIZE=100
+TRUSTWALL_EVENT_RETENTION_DAYS=365
+SURICATA_EVE_PATH=/var/log/suricata/eve.json
+SURICATA_CHECKPOINT_PATH=/var/lib/trustwall/suricata-eve.checkpoint.json
+TRUSTWALL_SENSOR_ID=oci-edge-01
+TRUSTWALL_API_URL=http://127.0.0.1:8000/api/v1/events/batch
+SURICATA_POLL_INTERVAL=2
+SURICATA_REQUEST_TIMEOUT=10
+# Leave AI disabled until Ollama and a model are installed on the OCI VM.
+TRUSTWALL_AI_BASE_URL=
+TRUSTWALL_AI_MODEL=
+TRUSTWALL_AI_TIMEOUT_SECONDS=90
+# Optional email recovery. Leave blank until SMTP is configured.
+TRUSTWALL_SMTP_HOST=smtp.gmail.com
+TRUSTWALL_SMTP_PORT=465
+TRUSTWALL_SMTP_USERNAME=
+TRUSTWALL_SMTP_APP_PASSWORD=
+TRUSTWALL_SMTP_FROM_EMAIL=
+TRUSTWALL_SMTP_TIMEOUT_SECONDS=15

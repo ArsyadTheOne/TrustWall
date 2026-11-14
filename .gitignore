@@ -23,6 +23,7 @@ coverage/
 # Runtime data
 data/*
 !data/.gitkeep
+/.runtime/
 
 # Logs and temporary files
 *.log
@@ -32,5 +33,57 @@ data/*
 .DS_Store
 .idea/
 
-# Backup files
+# Backup files and local working snapshots
 *.bak.*
+*.backup
+*.backup.*
+*.backup-*
+
+# SQLite files and sidecars are private runtime data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Local database and source snapshots (may contain private operational data)
+/backups/
+
+# Credentials, private keys, certificates, and cloud state
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Nested operational data and credential directories
+**/backups/
+**/logs/
+**/.ssh/
+**/secrets/
+
+# Machine-specific local-only service configuration
+/deploy/nginx/trustwall-local.conf
+/deploy/systemd/user/
+/scripts/install_user_services.sh
+
+# Local-only UI previews and operational phase reports
+/docs/phase1-stabilization.md
+/docs/phase2-security-operations.md
+/dashboard/README.md
+/dashboard/security-preview.html
+/dashboard/src/security-preview.jsx
+/dashboard/src/assets/hero.png
+/dashboard/src/assets/react.svg
+/dashboard/src/assets/vite.svg

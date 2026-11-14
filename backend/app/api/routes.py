@@ -86,7 +86,7 @@ def receive_event_batch(
     # 3. Mengambil token dari credentials
     supplied_token = credentials.credentials
 
-    # 4. Membandingkan token secara aman
+    # 4. Membandingkan toke n secara aman
     if not hmac.compare_digest(
         supplied_token.encode("utf-8"),
         INGEST_TOKEN.encode("utf-8")
