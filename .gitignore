@@ -76,6 +76,10 @@ id_ed25519
 # Machine-specific local-only service configuration
 /deploy/nginx/trustwall-local.conf
 /deploy/systemd/user/
+!/deploy/systemd/user/
+/deploy/systemd/user/*
+!/deploy/systemd/user/trustwall-cloud-sensor.service
+!/deploy/systemd/user/cloud-sensor.env.example
 /scripts/install_user_services.sh
 
 # Local-only UI previews and operational phase reports

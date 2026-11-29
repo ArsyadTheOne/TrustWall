@@ -41,6 +41,10 @@ The deployment guide, bootstrap scripts, systemd units, Suricata setup, and envi
 
 The Oracle deployment keeps the real environment file and SQLite database outside the Git repository. Never commit .env, database files, logs, backups, tokens, passwords, private keys, or certificates.
 
+## Hybrid local sensor to cloud
+
+To forward telemetry from a local Kali Linux Suricata sensor to the cloud deployment, see [docs/hybrid-sensor-deployment.md](docs/hybrid-sensor-deployment.md). The dedicated user service and placeholder-only environment template are in `deploy/systemd/user/`; the real token stays in the local user configuration directory and must never be committed.
+
 ## Security notes
 
 - Use a private GitHub repository.

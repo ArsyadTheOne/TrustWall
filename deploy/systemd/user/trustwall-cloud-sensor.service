@@ -1,0 +1,30 @@
+[Unit]
+Description=TrustWall Local Sensor Agent (cloud ingestion)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Trustwall
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=%h/.config/trustwall/cloud-sensor.env
+ExecStart=%h/Trustwall/.venv/bin/python -m backend.app.integrations.suricata.runner
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=30
+TimeoutStopSec=20
+KillSignal=SIGINT
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+LimitNOFILE=8192
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=trustwall-cloud-sensor
+
+[Install]
+WantedBy=default.target
