@@ -1,6 +1,7 @@
 
 import gzip
 import json
+from pathlib import Path
 
 import pytest
 
@@ -33,6 +34,21 @@ def sample_event():
         "dest_port": 443,
         "proto": "TCP"
     }
+
+
+def force_reused_active_inode(monkeypatch, active_path, checkpoint_data):
+    original_get_source_identity = pipeline.get_source_identity
+    old_device = checkpoint_data["source_device"]
+    old_inode = checkpoint_data["source_inode"]
+
+    def reused_inode_identity(path):
+        identity = original_get_source_identity(path)
+        if Path(path).resolve() == active_path.resolve():
+            identity["source_device"] = old_device
+            identity["source_inode"] = old_inode
+        return identity
+
+    monkeypatch.setattr(pipeline, "get_source_identity", reused_inode_identity)
 
 
 def create_eve_file(tmp_path, content):
@@ -516,6 +532,7 @@ def test_pipeline_recovers_single_compressed_rotation_and_cleans_cache(
 
     monkeypatch.setattr(pipeline, "send_event_batch", mock_sender)
     pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
+    original_checkpoint = json.loads(checkpoint.read_text(encoding="utf-8"))
 
 
 
@@ -526,6 +543,7 @@ def test_pipeline_recovers_single_compressed_rotation_and_cleans_cache(
         archive.write(file_path.read_bytes())
     file_path.unlink()
     file_path.write_text(json.dumps(third_event) + "\n", encoding="utf-8")
+    force_reused_active_inode(monkeypatch, file_path, original_checkpoint)
 
     recovered = pipeline.process_eve_file_once(
         file_path, checkpoint, SENSOR_ID, API_URL, TOKEN
@@ -566,6 +584,32 @@ def test_pipeline_recovers_single_compressed_rotation_and_cleans_cache(
 
 
 
+def test_pipeline_detects_reused_inode_when_checkpoint_prefix_changes(
+    tmp_path,
+    monkeypatch,
+):
+    original_event = sample_event()
+    file_path = create_eve_file(tmp_path, json.dumps(original_event) + "\n")
+    checkpoint = tmp_path / "checkpoint.json"
+    monkeypatch.setattr(
+        pipeline,
+        "send_event_batch",
+        lambda batch, api_url, token, timeout: successful_response(batch),
+    )
+    pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
+    checkpoint_before = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert checkpoint_before["prefix_sha256"]
+
+    file_path.unlink()
+    replacement_event = {**original_event, "src_port": original_event["src_port"] + 1}
+    file_path.write_text(json.dumps(replacement_event) + "\n", encoding="utf-8")
+    force_reused_active_inode(monkeypatch, file_path, checkpoint_before)
+    with pytest.raises(pipeline.PipelineError, match="arsip sumber tidak ditemukan"):
+        pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
+
+    assert json.loads(checkpoint.read_text(encoding="utf-8")) == checkpoint_before
+
+
 def test_pipeline_fails_closed_when_compressed_rotation_is_ambiguous(
     tmp_path,
     monkeypatch,
@@ -587,6 +631,7 @@ def test_pipeline_fails_closed_when_compressed_rotation_is_ambiguous(
     (tmp_path / "eve.json.2.gz").write_bytes(archive_bytes)
     file_path.unlink()
     file_path.write_text(json.dumps({**event, "src_port": 54545}) + "\n", encoding="utf-8")
+    force_reused_active_inode(monkeypatch, file_path, original_checkpoint)
 
     with pytest.raises(pipeline.PipelineError, match="beberapa arsip gzip"):
         pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)

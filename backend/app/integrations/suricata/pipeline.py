@@ -47,7 +47,24 @@ def get_source_identity(file_path: Path) -> dict[str, Any]:
     }
 
 
+def _prefix_sha256(file_path: str | Path, offset: int) -> str:
+    """Fingerprint only acknowledged bytes so appends do not change file identity."""
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise PipelineError("Offset fingerprint checkpoint tidak valid")
 
+    digest = hashlib.sha256()
+    remaining = offset
+    try:
+        with Path(file_path).open("rb") as source:
+            while remaining:
+                chunk = source.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    raise PipelineError("File sumber lebih pendek dari offset checkpoint")
+                digest.update(chunk)
+                remaining -= len(chunk)
+    except OSError as exc:
+        raise PipelineError("Gagal memverifikasi isi sumber checkpoint") from exc
+    return digest.hexdigest()
 
 
 
@@ -112,7 +129,8 @@ def load_checkpoint(
 def save_checkpoint(
     checkpoint_path: Path,
     identity: dict[str, Any],
-    offset: int
+    offset: int,
+    source_path: str | Path | None = None,
 ) -> None:
 
     checkpoint_path.parent.mkdir(
@@ -125,6 +143,8 @@ def save_checkpoint(
         **identity,
         "offset": offset
     }
+    if source_path is not None:
+        data["prefix_sha256"] = _prefix_sha256(source_path, offset)
 
     temp_path = None
 
@@ -317,10 +337,32 @@ def resolve_checkpoint_source(
         "source_device": source_device,
         "source_inode": source_inode,
     }
+    checkpoint_offset = data.get("offset")
+    if (
+        isinstance(checkpoint_offset, bool)
+        or not isinstance(checkpoint_offset, int)
+        or checkpoint_offset < 0
+    ):
+        raise PipelineError("Nilai offset checkpoint tidak valid")
+    prefix_digest = data.get("prefix_sha256")
+    if prefix_digest is not None and (
+        not isinstance(prefix_digest, str)
+        or not re.fullmatch(r"[a-f0-9]{64}", prefix_digest)
+    ):
+        raise PipelineError("Fingerprint checkpoint tidak valid")
+
+    def prefix_matches(path: Path) -> bool:
+        if prefix_digest is None:
+            return True
+        try:
+            return _prefix_sha256(path, checkpoint_offset) == prefix_digest
+        except PipelineError:
+            return False
 
     if (
         active_identity["source_device"] == source_device
         and active_identity["source_inode"] == source_inode
+        and prefix_matches(active_path)
     ):
         return active_path, active_identity, False, None
 
@@ -331,10 +373,15 @@ def resolve_checkpoint_source(
     if cache_path.is_file() and metadata_path.is_file():
         try:
             cached_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-            if cached_metadata.get("checkpoint_identity") == checkpoint_identity:
+            if (
+                cached_metadata.get("checkpoint_identity") == checkpoint_identity
+                and prefix_matches(cache_path)
+            ):
                 return cache_path, checkpoint_identity, True, cache_path
         except (OSError, json.JSONDecodeError):
             pass
+        cache_path.unlink(missing_ok=True)
+        metadata_path.unlink(missing_ok=True)
 
     for candidate in _rotation_candidates(active_path, compressed=False):
         try:
@@ -344,6 +391,7 @@ def resolve_checkpoint_source(
         if (
             candidate_stat.st_dev == source_device
             and candidate_stat.st_ino == source_inode
+            and prefix_matches(candidate)
         ):
             return candidate, checkpoint_identity, True, None
 
@@ -354,6 +402,13 @@ def resolve_checkpoint_source(
             checkpoint_path,
             checkpoint_identity,
         )
+        if not prefix_matches(cache_path):
+            cache_path.unlink(missing_ok=True)
+            cache_path.with_name(cache_path.name + ".meta.json").unlink(missing_ok=True)
+            raise PipelineError(
+                "Arsip gzip tidak cocok dengan isi yang sudah diproses. "
+                "Checkpoint dipertahankan untuk mencegah kehilangan event."
+            )
         return cache_path, checkpoint_identity, True, cache_path
 
     if len(compressed_candidates) > 1:
@@ -383,7 +438,7 @@ def _complete_rotated_source(
         return False
 
     active_identity = get_source_identity(active_path)
-    save_checkpoint(checkpoint_path, active_identity, 0)
+    save_checkpoint(checkpoint_path, active_identity, 0, source_path=active_path)
 
     if cache_path is not None:
         cache_path.unlink(missing_ok=True)
@@ -693,7 +748,7 @@ def process_eve_file_once(
                 is_rotated, cache_path, source_size, next_offset,
             )
             if not completed:
-                save_checkpoint(checkpoint, identity, next_offset)
+                save_checkpoint(checkpoint, identity, next_offset, source_path=source_path)
             return {
                 "success": True,
                 "status": "rotated_source_completed" if completed else "quarantined_only",
@@ -711,7 +766,7 @@ def process_eve_file_once(
         if completed:
             status = "rotated_source_completed"
         elif next_offset > offset:
-            save_checkpoint(checkpoint, identity, next_offset)
+            save_checkpoint(checkpoint, identity, next_offset, source_path=source_path)
             status = "advanced_empty_lines"
         else:
             status = "waiting"
@@ -749,7 +804,7 @@ def process_eve_file_once(
     )
 
 
-    save_checkpoint(checkpoint, identity, next_offset)
+    save_checkpoint(checkpoint, identity, next_offset, source_path=source_path)
 
     return {
         "success": True,
