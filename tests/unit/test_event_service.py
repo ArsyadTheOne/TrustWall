@@ -13,9 +13,9 @@ from backend.app.services.event_service import (
 )
 
 
-# =========================================================
-# DATABASE FIXTURE
-# =========================================================
+
+
+
 
 @pytest.fixture
 def test_database(tmp_path, monkeypatch):
@@ -33,9 +33,9 @@ def test_database(tmp_path, monkeypatch):
     return test_db_path
 
 
-# =========================================================
-# TEST DATA FACTORY
-# =========================================================
+
+
+
 
 def create_test_event(
     event_id="test-event-001",
@@ -76,9 +76,9 @@ def create_test_batch(
     )
 
 
-# =========================================================
-# IP VALIDATION TESTS
-# =========================================================
+
+
+
 
 def test_normalize_ipv4(test_database):
 
@@ -102,9 +102,9 @@ def test_normalize_non_string_ip(test_database):
         normalize_ip(12345)
 
 
-# =========================================================
-# PORT VALIDATION TESTS
-# =========================================================
+
+
+
 
 @pytest.mark.parametrize(
     "value, expected",
@@ -150,9 +150,9 @@ def test_normalize_null_port(test_database):
     assert normalize_port(None) is None
 
 
-# =========================================================
-# TIMESTAMP VALIDATION TESTS
-# =========================================================
+
+
+
 
 @pytest.mark.parametrize(
     "value",
@@ -188,9 +188,9 @@ def test_validate_null_timestamp(test_database):
     assert validate_timestamp(None) is None
 
 
-# =========================================================
-# EVENT PROCESSING TESTS
-# =========================================================
+
+
+
 
 def test_process_batch_accepts_event(test_database):
 
@@ -277,9 +277,9 @@ def test_invalid_event_is_rejected(test_database):
     assert result["accepted"] == 1
 
 
-# =========================================================
-# BATCH CONSISTENCY TESTS
-# =========================================================
+
+
+
 
 def test_batch_conflict_different_sensor(test_database):
 
@@ -350,9 +350,9 @@ def test_empty_batch_identity_rejected(test_database):
         process_batch(batch)
 
 
-# =========================================================
-# SOURCE TYPE TESTS
-# =========================================================
+
+
+
 
 def test_sample_source_is_preserved(test_database):
 

@@ -21,9 +21,9 @@ from backend.app.integrations.suricata.sender import (
 )
 
 
-# =========================================================
-# LOGGING CONFIGURATION
-# =========================================================
+
+
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -33,9 +33,9 @@ logging.basicConfig(
 logger = logging.getLogger("trustwall.suricata")
 
 
-# =========================================================
-# ENVIRONMENT CONFIGURATION
-# =========================================================
+
+
+
 
 EVE_PATH = Path(
     os.getenv(
@@ -76,9 +76,9 @@ REQUEST_TIMEOUT = float(
 )
 
 
-# =========================================================
-# CONFIGURATION VALIDATION
-# =========================================================
+
+
+
 
 def validate_configuration():
 
@@ -118,28 +118,28 @@ def validate_configuration():
         )
 
 
-# =========================================================
-# RETRY POLICY
-# =========================================================
+
+
+
 
 def is_retryable_error(exc: EventSendError) -> bool:
 
     status_code = exc.status_code
 
-    # Timeout dan connection error
+
     if status_code is None:
         return True
 
-    # Rate limit dan server error
+
     return (
         status_code in (408, 429)
         or status_code >= 500
     )
 
 
-# =========================================================
-# MAIN RUNNER
-# =========================================================
+
+
+
 
 def run():
 
@@ -176,7 +176,7 @@ def run():
     logger.info("Checkpoint: %s", checkpoint_path)
     logger.info("Polling interval: %s seconds", POLL_INTERVAL)
 
-    # Tidak menampilkan API token ke log.
+
 
     try:
 
@@ -252,9 +252,9 @@ def run():
         return 0
 
 
-# =========================================================
-# APPLICATION ENTRY POINT
-# =========================================================
+
+
+
 
 if __name__ == "__main__":
     sys.exit(run())

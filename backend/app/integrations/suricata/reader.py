@@ -54,9 +54,9 @@ def read_eve_batch(
             if not raw_line:
                 break
 
-            # Active files may still be receiving a partial JSON line. A
-            # rotated file is closed, so its final unterminated line is safe
-            # to parse or quarantine instead of leaving the checkpoint stuck.
+
+
+
             if not raw_line.endswith(b"\n") and not allow_unterminated_final_line:
                 break
 

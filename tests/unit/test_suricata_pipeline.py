@@ -11,9 +11,9 @@ from backend.app.integrations.suricata.sender import (
 )
 
 
-# =========================================================
-# TEST CONFIGURATION
-# =========================================================
+
+
+
 
 SENSOR_ID = "sensor-pipeline-test-001"
 
@@ -66,9 +66,9 @@ def successful_response(batch):
     }
 
 
-# =========================================================
-# TEST 1: SUCCESSFUL PIPELINE
-# =========================================================
+
+
+
 
 def test_pipeline_success_sends_and_saves_checkpoint(
     tmp_path,
@@ -122,9 +122,9 @@ def test_pipeline_success_sends_and_saves_checkpoint(
     assert checkpoint_data["offset"] == file_path.stat().st_size
 
 
-# =========================================================
-# TEST 2: INCOMPLETE JSON LINE
-# =========================================================
+
+
+
 
 def test_pipeline_waits_for_incomplete_line(
     tmp_path,
@@ -166,8 +166,8 @@ def test_pipeline_waits_for_incomplete_line(
     assert not checkpoint.exists()
 
 
-# =========================================================
-# TEST 3: INVALID JSON LINE
+
+
 def test_pipeline_quarantines_invalid_json_and_saves_checkpoint(
     tmp_path,
     monkeypatch
@@ -217,13 +217,13 @@ def test_pipeline_quarantines_invalid_json_and_saves_checkpoint(
     record = json.loads(records[0])
 
     assert record["raw_line"] == '{"invalid-json": }'
-    assert record["byte_offset"] == 0# =========================================================
+    assert record["byte_offset"] == 0
 
 
 
-# =========================================================
-# TEST 4: API REJECTED EVENT
-# =========================================================
+
+
+
 
 def test_pipeline_does_not_advance_on_rejected_event(
     tmp_path,
@@ -273,9 +273,9 @@ def test_pipeline_does_not_advance_on_rejected_event(
     assert not checkpoint.exists()
 
 
-# =========================================================
-# TEST 5: RETRY PRESERVES BATCH ID
-# =========================================================
+
+
+
 
 def test_pipeline_retry_reuses_same_batch_id(
     tmp_path,
@@ -340,9 +340,9 @@ def test_pipeline_retry_reuses_same_batch_id(
     assert checkpoint.exists()
 
 
-# =========================================================
-# TEST 6: EMPTY LINES
-# =========================================================
+
+
+
 
 def test_pipeline_advances_over_blank_lines(
     tmp_path,
@@ -383,9 +383,9 @@ def test_pipeline_advances_over_blank_lines(
     assert checkpoint.exists()
 
 
-# =========================================================
-# TEST 7: CHECKPOINT FILE IDENTITY
-# =========================================================
+
+
+
 
 def test_pipeline_rejects_changed_checkpoint_identity(
     tmp_path,
@@ -441,9 +441,9 @@ def test_pipeline_rejects_changed_checkpoint_identity(
         )
 
 
-# =========================================================
-# TEST 8: RECOVER UNCOMPRESSED ROTATED EVE FILE
-# =========================================================
+
+
+
 
 def test_pipeline_recovers_uncompressed_rotated_file_before_new_file(
     tmp_path,
@@ -495,9 +495,9 @@ def test_pipeline_recovers_uncompressed_rotated_file_before_new_file(
     ]
 
 
-# =========================================================
-# TEST 9: RECOVER COMPRESSED ROTATED EVE FILE
-# =========================================================
+
+
+
 
 def test_pipeline_recovers_single_compressed_rotation_and_cleans_cache(
     tmp_path,
@@ -517,8 +517,8 @@ def test_pipeline_recovers_single_compressed_rotation_and_cleans_cache(
     monkeypatch.setattr(pipeline, "send_event_batch", mock_sender)
     pipeline.process_eve_file_once(file_path, checkpoint, SENSOR_ID, API_URL, TOKEN)
 
-    # The rotated archive deliberately has no final newline. Closed rotations
-    # may safely process or quarantine that final record.
+
+
     with file_path.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(second_event))
     archive_path = tmp_path / "eve.json.1.gz"
@@ -562,9 +562,9 @@ def test_pipeline_recovers_single_compressed_rotation_and_cleans_cache(
     ]
 
 
-# =========================================================
-# TEST 10: DO NOT GUESS BETWEEN MULTIPLE COMPRESSED ROTATIONS
-# =========================================================
+
+
+
 
 def test_pipeline_fails_closed_when_compressed_rotation_is_ambiguous(
     tmp_path,

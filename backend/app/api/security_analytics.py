@@ -505,6 +505,7 @@ def ai_analyze(
     request_body = json.dumps({
         "model": TRUSTWALL_AI_MODEL,
         "stream": False,
+        "keep_alive": "30m",
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},

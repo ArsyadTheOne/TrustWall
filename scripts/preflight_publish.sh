@@ -32,7 +32,6 @@ if bad:
         print(f"  - {path}")
     sys.exit(1)
 
-# Detect a few high-confidence credential formats in publishable text files.
 patterns = {
     "private-key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b"),

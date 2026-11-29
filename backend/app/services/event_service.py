@@ -8,17 +8,17 @@ from datetime import datetime, timezone
 from backend.app.db.database import get_connection
 
 
-# =========================================================
-# CUSTOM EXCEPTION
-# =========================================================
+
+
+
 
 class BatchConflictError(Exception):
     """Terjadi ketika identitas batch digunakan secara tidak konsisten."""
 
 
-# =========================================================
-# TIME UTILITIES
-# =========================================================
+
+
+
 
 def utc_now():
     return (
@@ -53,9 +53,9 @@ def validate_timestamp(value):
         raise ValueError("Format timestamp ISO 8601 tidak valid")
 
 
-# =========================================================
-# IP VALIDATION
-# =========================================================
+
+
+
 
 def normalize_ip(value):
     if value is None:
@@ -71,25 +71,25 @@ def normalize_ip(value):
         raise ValueError("Format alamat IP tidak valid")
 
 
-# =========================================================
-# PORT VALIDATION
-# =========================================================
+
+
+
 
 def normalize_port(value):
     if value is None:
         return None
 
-    # Boolean tidak boleh dianggap sebagai nomor port
+
     if isinstance(value, bool):
         raise ValueError(
             "Nomor port harus berupa bilangan bulat"
         )
 
-    # Integer diterima secara langsung
+
     if isinstance(value, int):
         port = value
 
-    # String hanya diterima jika berisi angka
+
     elif (
         isinstance(value, str)
         and value.isascii()
@@ -110,9 +110,9 @@ def normalize_port(value):
     return port
 
 
-# =========================================================
-# BATCH VALIDATION
-# =========================================================
+
+
+
 
 def validate_batch_identity(batch):
 
@@ -143,7 +143,7 @@ def validate_batch_identity(batch):
 
 def register_batch(conn, batch, received_at):
 
-    # Mendaftarkan batch jika belum tersedia
+
     conn.execute("""
         INSERT OR IGNORE INTO event_batches (
             batch_id,
@@ -163,7 +163,7 @@ def register_batch(conn, batch, received_at):
         len(batch.events)
     ))
 
-    # Memeriksa identitas batch yang tersimpan
+
     existing_batch = conn.execute("""
         SELECT sensor_id, source_type
         FROM event_batches
@@ -177,7 +177,7 @@ def register_batch(conn, batch, received_at):
             "Batch gagal didaftarkan"
         )
 
-    # Mencegah penggunaan batch ID oleh sensor lain
+
     if (
         existing_batch["sensor_id"] != batch.sensor_id
         or existing_batch["source_type"] != batch.source_type
@@ -189,7 +189,7 @@ def register_batch(conn, batch, received_at):
             "atau source_type yang berbeda"
         )
 
-    # Memperbarui waktu penerimaan terakhir
+
     conn.execute("""
         UPDATE event_batches
         SET last_received_at = ?
@@ -202,9 +202,9 @@ def register_batch(conn, batch, received_at):
     conn.commit()
 
 
-# =========================================================
-# EVENT VALIDATION
-# =========================================================
+
+
+
 
 def validate_event(item):
 
@@ -265,8 +265,8 @@ def validate_event(item):
     if proto is not None and not isinstance(proto, str):
         raise ValueError("proto harus berupa teks")
 
-    # JSON dinormalisasi untuk konsistensi perbandingan
-    # event yang dikirim ulang
+
+
     raw_json = json.dumps(
         raw_event,
         ensure_ascii=False,
@@ -288,9 +288,9 @@ def validate_event(item):
     }
 
 
-# =========================================================
-# EVENT STORAGE
-# =========================================================
+
+
+
 
 def save_event(conn, batch, event, received_at):
 
@@ -330,9 +330,9 @@ def save_event(conn, batch, event, received_at):
     conn.commit()
 
 
-# =========================================================
-# DUPLICATE DETECTION
-# =========================================================
+
+
+
 
 def check_duplicate(conn, batch, event):
 
@@ -347,7 +347,7 @@ def check_duplicate(conn, batch, event):
     if existing is None:
         return "failed"
 
-    # Duplikasi hanya diakui jika identitas dan isi event sama
+
     if (
         existing["sensor_id"] == batch.sensor_id
         and existing["source_type"] == batch.source_type
@@ -358,9 +358,9 @@ def check_duplicate(conn, batch, event):
     return "conflict"
 
 
-# =========================================================
-# MAIN EVENT PROCESSOR
-# =========================================================
+
+
+
 
 def process_batch(batch):
 
@@ -379,14 +379,14 @@ def process_batch(batch):
 
     with get_connection() as conn:
 
-        # Mendaftarkan dan memeriksa identitas batch
+
         register_batch(
             conn,
             batch,
             received_at
         )
 
-        # Memproses setiap event secara independen
+
         for item in batch.events:
 
             event_id = None

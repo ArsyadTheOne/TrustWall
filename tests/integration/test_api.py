@@ -8,21 +8,21 @@ from backend.app.db import database
 from backend.app.api import routes
 
 
-# =========================================================
-# TEST CONFIGURATION
-# =========================================================
+
+
+
 
 TEST_TOKEN = "trustwall-test-token-123456789"
 
 
-# =========================================================
-# TEST CLIENT FIXTURE
-# =========================================================
+
+
+
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
 
-    # Menggunakan database sementara
+
     test_db_path = tmp_path / "trustwall_api_test.db"
 
     monkeypatch.setattr(
@@ -31,7 +31,7 @@ def client(tmp_path, monkeypatch):
         test_db_path
     )
 
-    # Menggunakan token khusus pengujian
+
     monkeypatch.setattr(
         routes,
         "INGEST_TOKEN",
@@ -44,14 +44,14 @@ def client(tmp_path, monkeypatch):
         100
     )
 
-    # Menjalankan FastAPI beserta lifespan
+
     with TestClient(app) as test_client:
         yield test_client
 
 
-# =========================================================
-# TEST DATA FACTORY
-# =========================================================
+
+
+
 
 def create_event(
     event_id="api-event-001"
@@ -96,9 +96,9 @@ def auth_headers(token=TEST_TOKEN):
     }
 
 
-# =========================================================
-# BASIC ENDPOINT TESTS
-# =========================================================
+
+
+
 
 def test_root_endpoint(client):
 
@@ -124,9 +124,9 @@ def test_health_endpoint(client):
     assert data["database"] == "connected"
 
 
-# =========================================================
-# AUTHENTICATION TESTS
-# =========================================================
+
+
+
 
 def test_missing_token_rejected(client):
 
@@ -162,9 +162,9 @@ def test_invalid_auth_scheme_rejected(client):
     assert response.status_code == 401
 
 
-# =========================================================
-# EVENT INGESTION TESTS
-# =========================================================
+
+
+
 
 def test_accept_event_and_store_in_database(client):
 
@@ -184,7 +184,7 @@ def test_accept_event_and_store_in_database(client):
     assert data["accepted"] == 1
     assert data["duplicate"] == 0
 
-    # Memeriksa penyimpanan SQLite
+
     with database.get_connection() as conn:
 
         event = conn.execute(
@@ -224,9 +224,9 @@ def test_duplicate_event_returns_duplicate(client):
     assert second_response.json()["duplicate"] == 1
 
 
-# =========================================================
-# BATCH CONFLICT TESTS
-# =========================================================
+
+
+
 
 def test_batch_conflict_returns_409(client):
 
@@ -259,9 +259,9 @@ def test_batch_conflict_returns_409(client):
     assert second_response.status_code == 409
 
 
-# =========================================================
-# REQUEST VALIDATION TESTS
-# =========================================================
+
+
+
 
 def test_invalid_source_type_returns_422(client):
 
@@ -295,7 +295,7 @@ def test_empty_events_returns_422(client):
 
 def test_batch_limit_returns_413(client, monkeypatch):
 
-    # Batas khusus untuk pengujian
+
     monkeypatch.setattr(
         routes,
         "MAX_BATCH_SIZE",

@@ -24,17 +24,17 @@ from backend.app.integrations.suricata.sender import (
 )
 
 
-# =========================================================
-# PIPELINE ERROR
-# =========================================================
+
+
+
 
 class PipelineError(Exception):
     """Error selama pemrosesan Suricata pipeline."""
 
 
-# =========================================================
-# CHECKPOINT IDENTITY
-# =========================================================
+
+
+
 
 def get_source_identity(file_path: Path) -> dict[str, Any]:
 
@@ -47,9 +47,9 @@ def get_source_identity(file_path: Path) -> dict[str, Any]:
     }
 
 
-# =========================================================
-# CHECKPOINT LOADER
-# =========================================================
+
+
+
 
 def load_checkpoint(
     checkpoint_path: Path,
@@ -105,9 +105,9 @@ def load_checkpoint(
     return offset
 
 
-# =========================================================
-# ATOMIC CHECKPOINT SAVER
-# =========================================================
+
+
+
 
 def save_checkpoint(
     checkpoint_path: Path,
@@ -167,9 +167,9 @@ def save_checkpoint(
         ) from exc
 
 
-# =========================================================
-# ROTATED EVE FILE RECOVERY
-# =========================================================
+
+
+
 
 def _read_checkpoint_data(checkpoint_path: Path) -> dict[str, Any] | None:
     if not checkpoint_path.exists():
@@ -392,9 +392,9 @@ def _complete_rotated_source(
     return True
 
 
-# =========================================================
-# DETERMINISTIC BATCH ID
-# =========================================================
+
+
+
 
 def generate_batch_id(
     sensor_id: str,
@@ -424,9 +424,9 @@ def generate_batch_id(
     return f"suricata-{digest}"
 
 
-# =========================================================
-# API RESPONSE VALIDATION
-# =========================================================
+
+
+
 
 def validate_api_result(
     sender_result: dict[str, Any],
@@ -502,9 +502,9 @@ def validate_api_result(
 
 
 
-# =========================================================
-# DEAD LETTER / INVALID EVE RECORDS
-# =========================================================
+
+
+
 
 def write_dead_letter_records(
     dead_letter_path: Path,
@@ -613,9 +613,9 @@ def write_dead_letter_records(
     return len(new_records)
 
 
-# =========================================================
-# MAIN SURICATA PIPELINE
-# =========================================================
+
+
+
 
 def process_eve_file_once(
     file_path: str | Path,
@@ -650,8 +650,8 @@ def process_eve_file_once(
         initial_stat.st_size,
     )
 
-    # A rotated file is closed by logrotate/Suricata. Its final line can safely
-    # be parsed even if the writer did not leave a trailing newline.
+
+
     read_result = read_eve_batch(
         file_path=source_path,
         offset=offset,
@@ -664,7 +664,7 @@ def process_eve_file_once(
     invalid_records = read_result["invalid_records"]
     invalid_lines = len(invalid_records)
 
-    # Verify that the file we read was not replaced or truncated mid-read.
+
     current_stat = source_path.stat()
     if (
         current_stat.st_dev != initial_stat.st_dev
@@ -680,7 +680,7 @@ def process_eve_file_once(
 
     source_size = current_stat.st_size
 
-    # Handle files containing only invalid JSON records.
+
     if not events:
         if invalid_records:
             quarantined_lines = write_dead_letter_records(
@@ -726,7 +726,7 @@ def process_eve_file_once(
             "quarantined_lines": 0,
         }
 
-    # Build a deterministic batch so retries remain idempotent.
+
     batch_id = generate_batch_id(sensor_id, events)
     batch = build_event_batch(
         eve_events=events,
@@ -748,7 +748,7 @@ def process_eve_file_once(
         invalid_records,
     )
 
-    # Advance only after the API accepted or deduplicated every valid event.
+
     save_checkpoint(checkpoint, identity, next_offset)
 
     return {

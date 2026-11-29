@@ -5,9 +5,9 @@ import json
 from typing import Any
 
 
-# =========================================================
-# SURICATA EVE JSON ADAPTER
-# =========================================================
+
+
+
 
 def canonicalize_event(event: dict[str, Any]) -> str:
     """
@@ -30,9 +30,9 @@ def canonicalize_event(event: dict[str, Any]) -> str:
         ) from exc
 
 
-# =========================================================
-# EVENT ID GENERATOR
-# =========================================================
+
+
+
 
 def generate_event_id(
     sensor_id: str,
@@ -53,9 +53,9 @@ def generate_event_id(
     return f"suricata-{digest}"
 
 
-# =========================================================
-# EVE EVENT NORMALIZATION
-# =========================================================
+
+
+
 
 def normalize_eve_event(
     eve_event: dict[str, Any],
@@ -93,9 +93,9 @@ def normalize_eve_event(
     }
 
 
-# =========================================================
-# BATCH BUILDER
-# =========================================================
+
+
+
 
 def build_event_batch(
     eve_events: list[dict[str, Any]],

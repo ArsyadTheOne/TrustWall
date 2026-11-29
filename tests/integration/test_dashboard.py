@@ -38,7 +38,7 @@ def client(tmp_path, monkeypatch):
 
         with database.get_connection() as conn:
 
-            # Startup seeds demo records. Clear them so each test starts empty.
+
             conn.execute("DELETE FROM network_events WHERE source_type = 'SAMPLE'")
             conn.execute("DELETE FROM event_batches WHERE source_type = 'SAMPLE'")
 
@@ -347,9 +347,9 @@ def test_event_pagination(client):
     assert response.json()["pagination"]["total"] == 2
 
 
-# =========================================================
-# AUTHENTICATION AND RBAC TESTS
-# =========================================================
+
+
+
 
 def test_dashboard_requires_authentication(client):
 
@@ -450,9 +450,9 @@ def test_logout_revokes_access_token(client):
     assert profile.status_code == 401
 
 
-# =========================================================
-# NETWORK ANALYTICS, INCIDENT INVESTIGATION, AND ALERT WORKFLOW
-# =========================================================
+
+
+
 
 def _security_headers(client):
     response = client.post(

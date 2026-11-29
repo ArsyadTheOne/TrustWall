@@ -18,9 +18,6 @@ button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #477253; outline-offset: 3px; }
 ::selection { color: white; background: #477253; }
 #root { min-height: 100vh; width: 100%; }
-
-/* Shared TrustWall cyber environment. The same ambient network layer is used
-   on the public page, login, demo, and every authenticated dashboard route. */
 :root {
   color-scheme: dark;
   color: #eaf2fc;

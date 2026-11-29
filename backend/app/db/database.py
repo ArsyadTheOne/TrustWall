@@ -7,11 +7,11 @@ from pathlib import Path
 from backend.app.core.config import DB_PATH
 
 
-# Membuat koneksi database SQLite
+
 @contextmanager
 def get_connection():
 
-    # Membuat folder database jika belum tersedia
+
     DB_PATH.parent.mkdir(
         parents=True,
         exist_ok=True
@@ -22,15 +22,15 @@ def get_connection():
         timeout=30
     )
 
-    # Menghasilkan data dalam format yang mudah dibaca
+
     connection.row_factory = sqlite3.Row
 
-    # Mengaktifkan foreign key
+
     connection.execute(
         "PRAGMA foreign_keys = ON"
     )
 
-    # Menunggu jika database sedang digunakan
+
     connection.execute(
         "PRAGMA busy_timeout = 30000"
     )
@@ -42,21 +42,21 @@ def get_connection():
         connection.close()
 
 
-# Inisialisasi database dan pembuatan tabel
+
 def init_db():
 
     with get_connection() as conn:
 
-        # Role migration rebuilds the users table. Preserve dependent rows
-        # in password_reset_codes and revoked_tokens during that operation.
+
+
         conn.execute("PRAGMA foreign_keys = OFF")
 
-        # Mengaktifkan Write-Ahead Logging
+
         conn.execute(
             "PRAGMA journal_mode = WAL"
         )
 
-        # Tabel untuk mencatat batch event
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS event_batches (
 
@@ -75,7 +75,7 @@ def init_db():
             )
         """)
 
-        # Tabel utama penyimpanan Network Events
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS network_events (
 
@@ -116,35 +116,35 @@ def init_db():
             )
         """)
 
-        # Index berdasarkan waktu penerimaan
+
         conn.execute("""
             CREATE INDEX IF NOT EXISTS
             idx_events_received_at
             ON network_events(received_at)
         """)
 
-        # Index berdasarkan sumber event
+
         conn.execute("""
             CREATE INDEX IF NOT EXISTS
             idx_events_source_type
             ON network_events(source_type)
         """)
 
-        # Index berdasarkan jenis event
+
         conn.execute("""
             CREATE INDEX IF NOT EXISTS
             idx_events_event_type
             ON network_events(event_type)
         """)
 
-        # Supports efficient batch-level retention previews and maintenance.
+
         conn.execute("""
             CREATE INDEX IF NOT EXISTS idx_events_batch_id
             ON network_events(batch_id)
         """)
 
 
-        # TRUSTWALL USER AUTHENTICATION
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -160,7 +160,7 @@ def init_db():
             )
         """)
 
-        # Expand the role constraint on databases created before Admin existed.
+
         users_sql = conn.execute(
             "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'"
         ).fetchone()["sql"]
@@ -192,7 +192,7 @@ def init_db():
             conn.execute("DROP TABLE users")
             conn.execute("ALTER TABLE users_role_migration RENAME TO users")
 
-        # Safe migrations for databases created before email registration.
+
         user_columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()
         }
@@ -209,7 +209,7 @@ def init_db():
             WHERE email IS NOT NULL AND TRIM(email) <> ''
         """)
 
-        # One-time password reset codes. Only keyed hashes are stored.
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS password_reset_codes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -229,8 +229,8 @@ def init_db():
             ON password_reset_codes(user_id, created_at)
         """)
 
-        # Persistent authentication throttling. Bucket keys are SHA-256 hashes,
-        # so raw IP addresses and account identifiers are not stored.
+
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS auth_rate_limits (
                 bucket_key TEXT PRIMARY KEY,
@@ -245,7 +245,7 @@ def init_db():
             ON auth_rate_limits(updated_at)
         """)
 
-        # Append-only security and administrative activity history.
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS audit_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -275,8 +275,8 @@ def init_db():
             ON audit_logs(action, created_at DESC)
         """)
 
-        # REVOKED JWT TOKENS
-        # Workflow metadata for analyst triage. Event records remain immutable.
+
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS alert_workflow (
                 event_id TEXT PRIMARY KEY,
@@ -325,8 +325,8 @@ def init_db():
                 f"Database foreign-key integrity check failed: {len(violations)} violation(s)"
             )
 
-    # Restrict the database and any live SQLite sidecar files to the service
-    # account. This is safe for the single-user TrustWall deployment.
+
+
     for database_file in (
         DB_PATH,
         Path(str(DB_PATH) + "-wal"),

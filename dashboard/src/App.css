@@ -615,8 +615,6 @@
     transition-duration: .01ms !important;
   }
 }
-
-/* TrustWall animated cyber access portal */
 .tw-page {
   --navy: #071321;
   --blue: #1677ff;
@@ -815,9 +813,6 @@
   .tw-network-overlay { opacity: .38; }
   .tw-bottom-note { flex-wrap: wrap; justify-content: center; gap: 7px; }
 }
-
-
-/* Account registration and recovery actions */
 .tw-auth-links {
   display: flex;
   align-items: center;

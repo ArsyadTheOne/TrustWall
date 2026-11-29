@@ -9,8 +9,8 @@ from backend.app.core.config import APP_ENV, FRONTEND_DIST_PATH, PROJECT_ROOT
 from backend.app.db import database
 
 
-# Local development uses per-user systemd units. Cloud production uses
-# system-wide units so service health reflects the actual VM deployment.
+
+
 SYSTEMD_USER_SCOPE = os.getenv(
     "TRUSTWALL_SYSTEMD_SCOPE",
     "user" if APP_ENV != "production" else "system",

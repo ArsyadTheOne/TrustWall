@@ -38,8 +38,8 @@ def get_client_ip(request: Request) -> str:
     if not forwarded:
         return str(peer_ip)
 
-    # Proxies append the address of the connecting client. The right-most
-    # entry is the only forwarded value consumed for this single-proxy setup.
+
+
     candidate = forwarded.split(",")[-1].strip()
     try:
         return str(ipaddress.ip_address(candidate))

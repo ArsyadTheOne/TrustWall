@@ -145,8 +145,6 @@
 .lp-demo-credentials strong { color:#263a2d; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:14px; font-weight:600; }
 .lp-demo-credentials p { grid-column:1 / -1; margin:0; padding-top:12px; border-top:1px solid #dfe6dd; color:#657168; font-size:11px; line-height:1.6; }
 @media(max-width:520px) { .lp-demo-credentials { grid-template-columns:1fr; } .lp-demo-credentials p { grid-column:auto; } }
-
-/* The public pages share the same dark animated TrustWall environment as login. */
 .lp-page, .lp-demo { color: #eaf2fc; background: transparent; }
 .lp-header {
   background: rgba(7, 19, 33, .82);
@@ -234,9 +232,6 @@
 @media(max-width:900px) {
   .lp-workflow-section { background: rgba(9, 25, 41, .64); }
 }
-
-
-/* Subtle typography motion for the TrustWall public pages */
 @keyframes lp-text-reveal {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }

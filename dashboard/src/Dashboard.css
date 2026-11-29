@@ -262,8 +262,6 @@
   .dash-footer { flex-direction: column; padding: 13px 17px; }
   .dash-updated { font-size: 9px; }
 }
-
-/* Theme toggle and readability improvements */
 .dash-theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -290,8 +288,6 @@
 .dash-filter-bar label { font-size: 11px; }
 .dash-filter-bar input, .dash-filter-bar select { font-size: 12px; }
 .dash-updated { font-size: 11px; }
-
-/* Dark theme: scoped to the dashboard so the public landing and login pages stay unchanged. */
 .dash-shell[data-theme="dark"] {
   color-scheme: dark;
   --ink: #e7eee9;
@@ -441,8 +437,6 @@
   .dash-theme-toggle { width: 35px; min-width: 35px; padding: 0; }
   .dash-theme-toggle span { display: none; }
 }
-
-/* Keep secondary dashboard information readable without changing the layout. */
 .dash-time-cell { font-size: 10.5px !important; }
 .dash-event-type, .dash-sensor-id { font-size: 11px !important; }
 .dash-source { font-size: 10px; }
@@ -471,9 +465,6 @@
 .dash-shell[data-theme="dark"] .dash-sensor-id { font-size: 11px !important; }
 .dash-shell[data-theme="dark"] .dash-flow { font-size: 11px; }
 .dash-shell[data-theme="dark"] .dash-flow-meta { font-size: 10px; }
-
-/* Unified dark navy SOC theme. This intentionally replaces the old pale green
-   dashboard palette and keeps every authenticated route on the same canvas. */
 .dash-shell[data-theme="dark"] {
   --ink: #edf5ff;
   --muted: #a5b8cb;
@@ -650,15 +641,10 @@
 @media (prefers-reduced-motion: reduce) {
   .dash-shell *, .dash-shell *::before, .dash-shell *::after { transition-duration: .01ms !important; }
 }
-
-/* Keep the expanded SOC navigation usable on smaller screens. */
 .dash-sidebar { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(91, 149, 190, .35) transparent; }
 .dash-nav { gap: 3px; }
 .dash-nav-item { min-height: 39px; font-size: 11px; }
 .dash-sidebar-bottom { padding-top: 16px; }
-
-
-/* TrustWall unified dark SOC theme */
 .dash-shell {
   --ink: #eaf2fc;
   --muted: #a2b6ca;
@@ -834,9 +820,6 @@
   .dash-metrics { border-radius: 9px; }
   .dash-footer { background: rgba(7, 19, 33, .86); }
 }
-
-
-/* Admin user management */
 .dash-admin-page { display: grid; gap: 18px; }
 .dash-admin-create, .dash-admin-users { padding: 22px; }
 .dash-admin-create .dash-section-heading > svg { color: var(--green); }
@@ -903,9 +886,6 @@
   .dash-admin-form { grid-template-columns: 1fr; }
   .dash-admin-create, .dash-admin-users { padding: 15px; }
 }
-
-
-/* Admin workspace follows the unified dark dashboard palette */
 .dash-admin-form input,
 .dash-admin-form select,
 .dash-admin-users td select {
@@ -938,9 +918,6 @@
 }
 .dash-admin-self { color: #6bdcb7; }
 .dash-admin-footnote { color: #91a9c0; }
-
-
-/* Phase 2 operations, audit, retention and system health */
 .dash-ops-section { padding: 20px; }
 .dash-audit-table { min-width: 900px; }
 .dash-audit-table code {
@@ -1054,12 +1031,6 @@
   .dash-retention-controls { align-items: stretch; flex-direction: column; }
   .dash-retention-controls select { width: 100%; }
 }
-
-
-/* =========================================================
-   TrustWall overview redesign: compact operational console
-   Palette: graphite, warm stone, amber, sage and restrained red.
-   ========================================================= */
 .dash-shell {
   --ink: #e8e9e5;
   --muted: #a1aaa5;
@@ -1160,8 +1131,6 @@
 .dash-shell .dash-loader { border-color: #3a433e; border-top-color: #b99a65; }
 .dash-shell .dash-page-heading h1 { color: #f0eee8; }
 .dash-shell .dash-page-heading p { color: #929d96; }
-
-/* Tighten the shared header only on the Ringkasan page. */
 .dash-content-overview { padding: 17px 22px 22px; }
 .dash-content-overview .dash-page-heading {
   align-items: center;
@@ -1503,11 +1472,6 @@
   .tw-overview-footnote { gap: 8px 11px; }
   .tw-footnote-note { width: 100%; margin-left: 0; }
 }
-
-
-/* =========================================================
-   TrustWall: cyan identity, balanced navy palette, readable UI
-   ========================================================= */
 .dash-shell {
   --ink: #e8f0f6;
   --muted: #aab9c7;
@@ -1626,8 +1590,6 @@
   background: #0e1d2e;
   font-size: 10px;
 }
-
-/* Readability across every dashboard page. */
 .dash-shell .dash-nav-item { font-size: 14px; }
 .dash-shell .dash-breadcrumb { font-size: 13px; }
 .dash-shell .dash-api-indicator { font-size: 12px; }
@@ -1650,8 +1612,6 @@
 .dash-shell .dash-empty strong { color: #e4edf4; font-size: 13px; }
 .dash-shell .dash-empty p { color: #a2b4c2; font-size: 11px; }
 .dash-shell .dash-status { font-size: 11px; }
-
-/* Ringkasan: tighter spacing, larger type, less unused canvas. */
 .dash-content-overview {
   width: 100%;
   max-width: none;
@@ -1933,9 +1893,6 @@
   .tw-overview-footnote { gap: 8px 10px; }
   .tw-footnote-note { width: 100%; margin-left: 0; }
 }
-
-
-/* Final readability pass: larger labels and a fuller dashboard canvas. */
 .dash-shell { grid-template-columns: 240px minmax(0, 1fr); }
 .dash-shell .dash-nav-item { white-space: nowrap; font-size: 13px; }
 .dash-shell .dash-content:not(.dash-content-overview) { padding: 23px 24px 28px; }
@@ -2026,9 +1983,6 @@
   .tw-panel-heading h2 { font-size: 14px; }
   .tw-panel-heading p { font-size: 11px; }
 }
-
-
-/* Live network topology preview inside the unused overview column. */
 .tw-topology-preview {
   border-color: #2d4a60;
   background: linear-gradient(145deg, #162b40, #142438);
@@ -2146,9 +2100,6 @@
   .tw-topology-foot { gap: 8px; flex-wrap: wrap; }
   .tw-topology-foot small { width: 100%; margin-left: 0; }
 }
-
-
-/* Sensor monitoring: distinguish production telemetry from seeded demo data. */
 .dash-sensor-page { display: grid; gap: 16px; }
 .dash-sensor-monitor { display: grid; gap: 10px; }
 .dash-sensor-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

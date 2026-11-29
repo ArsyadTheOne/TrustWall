@@ -225,9 +225,6 @@
 .security-pagination > div { display:flex; gap:7px; }
 .security-pagination button { min-height:30px; padding:0 10px; border:1px solid rgba(137,174,211,.22); border-radius:5px; color:#c7d9e8; background:rgba(18,43,65,.75); font-size:9px; }
 .security-pagination button:disabled { color:#68829a; background:rgba(12,29,45,.55); cursor:not-allowed; }
-
-
-/* Interactive endpoint relationship map */
 .topology-explorer { padding: 15px 17px 17px; }
 .topology-explorer-toolbar {
   display: flex;
@@ -487,8 +484,6 @@
   .topology-flow-line i { left: 50%; }
   .topology-flow-row, .topology-endpoint-card { transition: none; }
 }
-
-/* AI Commander workspace */
 .commander-page { gap: 16px; }
 .commander-hero {
   display: flex; align-items: center; justify-content: space-between; gap: 24px;
@@ -554,9 +549,6 @@
   .commander-run { width: 100%; justify-content: center; }
   .commander-hero { padding: 18px; }
 }
-
-
-/* Supervised AI Commander mission timeline */
 .commander-mission-banner {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   align-items: center; gap: 12px; padding: 13px 15px;

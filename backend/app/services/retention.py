@@ -39,8 +39,8 @@ def build_retention_preview(days: int, source_type: str | None = None) -> dict:
             batch_params.append(source_type)
         batch_params.append(cutoff)
 
-        # Aggregate once over the event set. Avoid correlated EXISTS scans
-        # against every batch, which become quadratic as the event store grows.
+
+
         eligible_batches = conn.execute(
             f"""
             SELECT COUNT(*)

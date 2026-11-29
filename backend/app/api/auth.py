@@ -44,8 +44,8 @@ router = APIRouter(
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,64}$")
 
-# Limits are intentionally generous for a small deployment. A successful
-# login clears the identity bucket, while the shared IP bucket remains active.
+
+
 LOGIN_IP_LIMIT = 120
 LOGIN_IDENTITY_LIMIT = 10
 LOGIN_WINDOW_SECONDS = 15 * 60
@@ -66,8 +66,8 @@ PASSWORD_RESET_CONFIRM_IDENTITY_LIMIT = 10
 PASSWORD_RESET_CONFIRM_WINDOW_SECONDS = 15 * 60
 PASSWORD_RESET_CONFIRM_BLOCK_SECONDS = 15 * 60
 
-# Perform the same Argon2 verification work for unknown and inactive accounts
-# to reduce username/email enumeration through response timing.
+
+
 DUMMY_PASSWORD_HASH = hash_password(
     "TrustWall-Dummy-Password-For-Unknown-Accounts-Only"
 )
@@ -299,8 +299,8 @@ def login(data: LoginRequest, request: Request, response: Response):
             "role": user["role"]
         }
     }
-    # Keep the legacy token response for local development and API tooling.
-    # Production browsers receive the token only through the HttpOnly cookie.
+
+
     if not AUTH_COOKIE_ENABLED:
         result["access_token"] = access_token
     return result
@@ -310,7 +310,7 @@ def login(data: LoginRequest, request: Request, response: Response):
 def request_password_reset(data: PasswordResetRequest, request: Request):
     email = _normalise_email(data.email)
 
-    # Keep the response independent of whether an account exists.
+
     if not email_service_configured():
         raise HTTPException(
             status_code=503,
@@ -610,9 +610,9 @@ def logout(
     }
 
 
-# =========================================================
-# ADMIN USER MANAGEMENT
-# =========================================================
+
+
+
 
 @router.get("/users")
 def list_users(current_user: dict = Depends(require_roles("admin"))):

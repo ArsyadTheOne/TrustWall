@@ -31,18 +31,18 @@ from backend.app.services.event_service import (
 logger = logging.getLogger(__name__)
 
 
-# =========================================================
-# BEARER TOKEN SECURITY
-# =========================================================
+
+
+
 
 bearer_scheme = HTTPBearer(
     auto_error=False
 )
 
 
-# =========================================================
-# NETWORK EVENTS ROUTER
-# =========================================================
+
+
+
 
 router = APIRouter(
     prefix="/api/v1",
@@ -50,9 +50,9 @@ router = APIRouter(
 )
 
 
-# =========================================================
-# EVENT BATCH INGESTION
-# =========================================================
+
+
+
 
 @router.post(
     "/events/batch",
@@ -65,7 +65,7 @@ def receive_event_batch(
     )
 ):
 
-    # 1. Memastikan token telah dikonfigurasi
+
     if (
         not INGEST_TOKEN
         or INGEST_TOKEN == "CHANGE_ME_BEFORE_RUNNING"
@@ -75,7 +75,7 @@ def receive_event_batch(
             detail="Event ingestion is not configured"
         )
 
-    # 2. Memeriksa keberadaan Bearer Token
+
     if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -83,10 +83,10 @@ def receive_event_batch(
             headers={"WWW-Authenticate": "Bearer"}
         )
 
-    # 3. Mengambil token dari credentials
+
     supplied_token = credentials.credentials
 
-    # 4. Membandingkan toke n secara aman
+
     if not hmac.compare_digest(
         supplied_token.encode("utf-8"),
         INGEST_TOKEN.encode("utf-8")
@@ -97,14 +97,14 @@ def receive_event_batch(
             headers={"WWW-Authenticate": "Bearer"}
         )
 
-    # 5. Memeriksa ukuran batch
+
     if len(batch.events) > MAX_BATCH_SIZE:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Batch exceeds configured event limit"
         )
 
-    # 6. Memproses batch
+
     try:
 
         result = process_batch(batch)
@@ -134,7 +134,7 @@ def receive_event_batch(
             detail="Database temporarily unavailable"
         )
 
-    # 7. Mengembalikan hasil pemrosesan
+
     return {
         "success": True,
         "message": "Batch processing completed",

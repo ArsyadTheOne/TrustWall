@@ -4,9 +4,9 @@ import httpx
 from typing import Any
 
 
-# =========================================================
-# EVENT SENDER ERROR
-# =========================================================
+
+
+
 
 class EventSendError(Exception):
     """
@@ -22,9 +22,9 @@ class EventSendError(Exception):
         self.status_code = status_code
 
 
-# =========================================================
-# SEND EVENT BATCH
-# =========================================================
+
+
+
 
 def send_event_batch(
     batch: dict[str, Any],
@@ -39,13 +39,13 @@ def send_event_batch(
     Tidak mencetak atau mengembalikan token.
     """
 
-    # 1. Memvalidasi batch
+
     if not isinstance(batch, dict):
         raise ValueError(
             "Batch harus berupa dictionary"
         )
 
-    # 2. Memvalidasi API URL
+
     if not isinstance(api_url, str) or not api_url.strip():
         raise ValueError(
             "API URL wajib diisi"
@@ -56,13 +56,13 @@ def send_event_batch(
             "API URL harus menggunakan HTTP atau HTTPS"
         )
 
-    # 3. Memvalidasi token
+
     if not isinstance(token, str) or not token.strip():
         raise ValueError(
             "Bearer Token wajib diisi"
         )
 
-    # 4. Memvalidasi timeout
+
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
@@ -72,14 +72,14 @@ def send_event_batch(
             "Timeout harus berupa angka positif"
         )
 
-    # 5. Menyiapkan HTTP headers
+
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
         "Content-Type": "application/json"
     }
 
-    # 6. Mengirim batch ke Trustwall API
+
     try:
 
         response = httpx.post(
@@ -101,7 +101,7 @@ def send_event_batch(
             "Could not connect to Trustwall API"
         ) from exc
 
-    # 7. Membaca response API
+
     try:
         response_data = response.json()
 
@@ -110,7 +110,7 @@ def send_event_batch(
             "detail": "API returned a non-JSON response"
         }
 
-    # 8. Memeriksa status HTTP
+
     if not response.is_success:
 
         detail = (
@@ -127,7 +127,7 @@ def send_event_batch(
             status_code=response.status_code
         )
 
-    # 9. Mengembalikan hasil pengiriman
+
     return {
         "success": True,
         "status_code": response.status_code,

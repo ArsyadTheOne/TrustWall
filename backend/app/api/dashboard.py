@@ -29,15 +29,15 @@ def serialize_event(row):
     return item
 
 
-# =========================================================
-# DASHBOARD SUMMARY
-# =========================================================
+
+
+
 
 @router.get("/dashboard/summary")
 def dashboard_summary(current_user: dict = Depends(get_current_user)):
 
-    # Akun viewer hanya menerima data simulasi. Pembatasan ini berlaku di API,
-    # bukan hanya pada filter tampilan frontend.
+
+
     where = ""
     if current_user["role"] not in ("security", "admin"):
         where = "WHERE source_type = 'SAMPLE' AND event_id LIKE 'demo-%' AND event_type != 'alert'"
@@ -95,9 +95,9 @@ def dashboard_summary(current_user: dict = Depends(get_current_user)):
     }
 
 
-# =========================================================
-# NETWORK EVENTS
-# =========================================================
+
+
+
 
 @router.get("/events")
 def get_events(
@@ -189,9 +189,9 @@ def get_events(
     }
 
 
-# =========================================================
-# SECURITY ALERTS
-# =========================================================
+
+
+
 
 class AlertWorkflowUpdate(BaseModel):
     status: Literal["new", "investigating", "resolved", "false_positive"] | None = None
@@ -374,9 +374,9 @@ def update_alert_workflow(
     }
 
 
-# =========================================================
-# SENSOR MONITORING
-# =========================================================
+
+
+
 
 @router.get("/sensors")
 def get_sensors(current_user: dict = Depends(get_current_user)):
@@ -455,9 +455,9 @@ def get_sensors(current_user: dict = Depends(get_current_user)):
     }
 
 
-# =========================================================
-# SYSTEM HEALTH
-# =========================================================
+
+
+
 
 @router.get("/system/health")
 def system_health(current_user: dict = Depends(get_current_user)):
@@ -478,7 +478,7 @@ def system_health(current_user: dict = Depends(get_current_user)):
                 SELECT COUNT(*) FROM event_batches
             """).fetchone()[0]
         else:
-            # Statistik viewer dihitung hanya dari event SAMPLE non-alert.
+
             total = conn.execute("""
                 SELECT COUNT(*) FROM network_events
                 WHERE source_type = 'SAMPLE' AND event_id LIKE 'demo-%' AND event_type != 'alert'
